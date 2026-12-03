@@ -18,17 +18,22 @@ afterEach(async () => {
 });
 
 /** Lance le programme de test dans le mode demandé (voir fixtures/externes/programme.mjs). */
-async function demarrer(mode: string, delai?: number) {
+async function demarrer(mode: string, delai?: number, simultanees?: number) {
   const demarre = await demarrerUnSimulateurExterne(process.execPath, [PROGRAMME, mode], {
     repertoire: REPERTOIRE,
     ...(delai === undefined ? {} : { delai }),
+    ...(simultanees === undefined ? {} : { simultanees }),
   });
   if (demarre.ok) ouverts.push(demarre.value);
   return demarre;
 }
 
-async function pret(mode: string, delai?: number): Promise<SimulateurExterne> {
-  const demarre = await demarrer(mode, delai);
+async function pret(
+  mode: string,
+  delai?: number,
+  simultanees?: number,
+): Promise<SimulateurExterne> {
+  const demarre = await demarrer(mode, delai, simultanees);
   if (!demarre.ok) throw new Error(expliquerUnProblemeDExterne(demarre.error));
   return demarre.value;
 }
@@ -111,6 +116,39 @@ describe('simulateur externe', () => {
     const tetu = await pret('tetu', 200);
     await tetu.fermer();
     await expect(tetu.simuler({ lancers: 1 }, graine(1))).rejects.toThrow(/s'est arrêté/u);
+  });
+
+  it("n'envoie que `simultanees` itérations à la fois, et compte leur délai depuis leur envoi", async () => {
+    // Chaque réponse prend 300 ms et le délai est de 500 ms : trois itérations envoyées ensemble
+    // passeraient en 300 ms ; une à une, elles en prennent au moins 900, sans dépasser leur délai.
+    const simulateur = await pret('lent', 500, 1);
+    const debut = performance.now();
+    const resultats = await Promise.all(
+      [1, 2, 3].map((n) => simulateur.simuler({ lancers: n }, graine(n))),
+    );
+    expect(resultats).toHaveLength(3);
+    expect(performance.now() - debut).toBeGreaterThanOrEqual(850);
+  });
+
+  it("enchaîne la suivante quand une itération n'a pas répondu à temps", async () => {
+    const simulateur = await pret('lent', 100, 1);
+    const issues = await Promise.allSettled([
+      simulateur.simuler({ lancers: 1 }, graine(1)),
+      simulateur.simuler({ lancers: 2 }, graine(2)),
+    ]);
+    expect(issues.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+  });
+
+  it("fait échouer les itérations encore en file quand le programme s'arrête", async () => {
+    const simulateur = await pret('plante', undefined, 1);
+    const issues = await Promise.allSettled([
+      simulateur.simuler({ lancers: 1 }, graine(1)),
+      simulateur.simuler({ lancers: 2 }, graine(2)),
+    ]);
+    expect(issues).toEqual([
+      { status: 'rejected', reason: new Error("le programme s'est arrêté (code 1) : plantage") },
+      { status: 'rejected', reason: new Error("le programme s'est arrêté (code 1) : plantage") },
+    ]);
   });
 
   it('attend 10 secondes par défaut', () => {

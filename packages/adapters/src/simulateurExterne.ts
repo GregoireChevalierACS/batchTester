@@ -36,12 +36,23 @@ export interface SimulateurExterne extends Simulateur {
 export interface OptionsExternes {
   /** Répertoire de travail du programme. */
   readonly repertoire: string;
+  /** Au démarrage, et pour chaque itération à partir de son envoi au programme. */
   readonly delai?: number;
+  /**
+   * Itérations confiées au programme en même temps ; les suivantes attendent leur tour ici, et
+   * leur délai ne court qu'à leur envoi. Sans limite par défaut.
+   */
+  readonly simultanees?: number;
 }
 
-interface EnAttente {
+interface Demande {
+  readonly valeurs: Valeurs;
+  readonly graine: Graine;
   readonly resoudre: (resultat: unknown) => void;
   readonly rejeter: (erreur: Error) => void;
+}
+
+interface EnAttente extends Demande {
   readonly minuterie: ReturnType<typeof setTimeout>;
 }
 
@@ -67,7 +78,7 @@ const champ = (valeur: unknown, nom: string): unknown =>
 export function demarrerUnSimulateurExterne(
   commande: string,
   argumentsDeLaCommande: readonly string[],
-  { repertoire, delai = DELAI_PAR_DEFAUT }: OptionsExternes,
+  { repertoire, delai = DELAI_PAR_DEFAUT, simultanees = Infinity }: OptionsExternes,
 ): Promise<Result<SimulateurExterne, ProblemeDExterne>> {
   const processus = spawn(commande, [...argumentsDeLaCommande], {
     cwd: repertoire,
@@ -86,14 +97,34 @@ export function demarrerUnSimulateurExterne(
   processus.stdin.on('error', () => undefined);
 
   const enAttente = new Map<number, EnAttente>();
+  const enFile: Demande[] = [];
   let dernierId = 0;
   let arrete: string | null = null;
 
   const toutRejeter = (raison: string) => {
+    for (const demande of enFile.splice(0)) demande.rejeter(new Error(raison));
     for (const [id, attente] of enAttente) {
       clearTimeout(attente.minuterie);
       attente.rejeter(new Error(raison));
       enAttente.delete(id);
+    }
+  };
+
+  /** Confie au programme les demandes en file, tant qu'il en a moins que `simultanees`. */
+  const envoyer = () => {
+    while (enAttente.size < simultanees) {
+      const demande = enFile.shift();
+      if (demande === undefined) return;
+      dernierId += 1;
+      const id = dernierId;
+      const minuterie = setTimeout(() => {
+        enAttente.delete(id);
+        demande.rejeter(new Error(`pas de réponse en ${String(delai)} ms`));
+        envoyer();
+      }, delai);
+      enAttente.set(id, { ...demande, minuterie });
+      const { valeurs, graine } = demande;
+      processus.stdin.write(`${JSON.stringify({ id, valeurs, graine })}\n`);
     }
   };
 
@@ -155,6 +186,7 @@ export function demarrerUnSimulateurExterne(
       if (erreur === undefined) attente.resoudre(champ(message, 'resultat'));
       // Une erreur est normalement un texte ; tout autre JSON est rapporté tel quel.
       else attente.rejeter(new Error(typeof erreur === 'string' ? erreur : JSON.stringify(erreur)));
+      envoyer();
     });
   });
 
@@ -167,14 +199,8 @@ export function demarrerUnSimulateurExterne(
             rejeter(new Error(arrete));
             return;
           }
-          dernierId += 1;
-          const id = dernierId;
-          const minuterie = setTimeout(() => {
-            enAttente.delete(id);
-            rejeter(new Error(`pas de réponse en ${String(delai)} ms`));
-          }, delai);
-          enAttente.set(id, { resoudre, rejeter, minuterie });
-          processus.stdin.write(`${JSON.stringify({ id, valeurs, graine })}\n`);
+          enFile.push({ valeurs, graine, resoudre, rejeter });
+          envoyer();
         }),
       fermer: () => {
         processus.stdin.end();

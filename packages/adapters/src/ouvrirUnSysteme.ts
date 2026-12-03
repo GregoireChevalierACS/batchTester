@@ -42,7 +42,16 @@ export const systemeTypeScript = (systeme: Systeme): SystemeOuvert => ({
 interface Manifeste {
   readonly commande: string;
   readonly arguments: readonly string[];
+  /** Pour un programme lent : millisecondes accordées au démarrage et à chaque itération. */
+  readonly delai?: number;
+  /** Pour un programme qui ne mène qu'un nombre limité d'itérations à la fois. */
+  readonly simultanees?: number;
 }
+
+const ENTIERS_FACULTATIFS = ['delai', 'simultanees'] as const;
+
+const estUnEntierPositif = (valeur: unknown): valeur is number =>
+  typeof valeur === 'number' && Number.isInteger(valeur) && valeur >= 1;
 
 function lireLeManifeste(texte: string): Result<Manifeste, string> {
   let valeur: unknown;
@@ -60,7 +69,15 @@ function lireLeManifeste(texte: string): Result<Manifeste, string> {
   if (!Array.isArray(parametres) || !parametres.every((a) => typeof a === 'string')) {
     return err('« arguments » doit être une liste de textes');
   }
-  return ok({ commande, arguments: parametres });
+  const reglages: { delai?: number; simultanees?: number } = {};
+  const champs = new Map<string, unknown>(Object.entries(valeur));
+  for (const nom of ENTIERS_FACULTATIFS) {
+    const reglage = champs.get(nom);
+    if (reglage === undefined) continue;
+    if (!estUnEntierPositif(reglage)) return err(`« ${nom} » doit être un entier positif`);
+    reglages[nom] = reglage;
+  }
+  return ok({ commande, arguments: parametres, ...reglages });
 }
 
 /**
@@ -85,13 +102,11 @@ export async function ouvrirUnSysteme(
   }
   const manifeste = lireLeManifeste(texte);
   if (!manifeste.ok) return err({ kind: 'manifeste-illisible', chemin, message: manifeste.error });
-  const demarre = await demarrerUnSimulateurExterne(
-    manifeste.value.commande,
-    manifeste.value.arguments,
-    {
-      repertoire: dirname(fichier),
-    },
-  );
+  const { commande, arguments: parametres, ...reglages } = manifeste.value;
+  const demarre = await demarrerUnSimulateurExterne(commande, parametres, {
+    repertoire: dirname(fichier),
+    ...reglages,
+  });
   if (!demarre.ok) return demarre;
   return ok({
     definition: demarre.value.definition,
