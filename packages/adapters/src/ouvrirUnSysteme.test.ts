@@ -64,6 +64,25 @@ describe('ouvrir un système', () => {
     await expect(ouvert.value.simulateur.simuler({ lancers: 1 }, graine(1))).rejects.toThrow();
   });
 
+  it('applique le délai et le nombre de simulations simultanées du manifeste', async () => {
+    const ouvert = await manifeste(
+      JSON.stringify({
+        commande: process.execPath,
+        arguments: [PROGRAMME, 'lent'],
+        delai: 100,
+        simultanees: 1,
+      }),
+    );
+    if (!ouvert.ok) throw new Error(expliquerUnProblemeDOuverture(ouvert.error));
+    try {
+      await expect(ouvert.value.simulateur.simuler({ lancers: 1 }, graine(1))).rejects.toThrow(
+        'pas de réponse en 100 ms',
+      );
+    } finally {
+      await ouvert.value.fermer();
+    }
+  });
+
   it('accepte un manifeste sans arguments', async () => {
     const ouvert = await manifeste(JSON.stringify({ commande: 'commande-qui-n-existe-pas' }));
     expect(!ouvert.ok && ouvert.error.kind).toBe('lancement-impossible');
@@ -76,6 +95,9 @@ describe('ouvrir un système', () => {
     ['{}', /^« commande » doit être un texte non vide$/u],
     ['{"commande": "  "}', /^« commande » doit être un texte non vide$/u],
     ['{"commande": "node", "arguments": "a.py"}', /^« arguments » doit être une liste de textes$/u],
+    ['{"commande": "node", "delai": 0}', /^« delai » doit être un entier positif$/u],
+    ['{"commande": "node", "delai": "10"}', /^« delai » doit être un entier positif$/u],
+    ['{"commande": "node", "simultanees": 1.5}', /^« simultanees » doit être un entier positif$/u],
   ])('refuse le manifeste %s', async (contenu, message) => {
     const ouvert = await manifeste(contenu);
     expect(!ouvert.ok && ouvert.error).toMatchObject({
