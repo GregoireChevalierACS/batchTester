@@ -97,6 +97,14 @@ Les distributions ne sont pas superposées : leurs classes diffèrent d'un lot �
 - [x] Exemple : mini jeu de cartes (`systemes/cartes`).
 - [x] Tous les systèmes du dépôt passent la suite de contrat, quel que soit leur langage.
 
+## Phase 5 — Systèmes lents et hors du dépôt
+
+**Terminée quand** : un système gardé dans un autre projet, qui ne mène qu'une itération de plusieurs minutes à la fois, se lance depuis l'interface et se balaie.
+
+- [x] `delai` et `simultanees` dans `systeme.json`, tenus par l'adapter externe (ADR 0004).
+- [x] Dossiers de systèmes supplémentaires : `BATCHTESTER_SYSTEMES`.
+- [ ] Premier utilisateur : la tenue en pointe de relaisMetier (sa phase 8).
+
 ## Plus tard
 
 - [ ] Simulateur en workers (`worker_threads`), si une itération devient coûteuse.
