@@ -6,9 +6,13 @@ export {
   type ProblemeDeChargement,
 } from './chargerUnSysteme.ts';
 export {
+  decouvrirDansLesRepertoires,
   decouvrirLesSystemes,
+  expliquerUnProblemeDeDecouverte,
   POINT_D_ENTREE,
   type Decouverte,
+  type DecouverteEtendue,
+  type ProblemeDeDecouverte,
   type SystemeDecouvert,
 } from './decouvrirLesSystemes.ts';
 export { ouvrirLHistorique, type HistoriqueSqlite } from './historiqueSqlite.ts';
