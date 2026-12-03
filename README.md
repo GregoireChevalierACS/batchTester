@@ -67,6 +67,8 @@ Un dossier de `systemes/` avec un `systeme.json` est un système externe :
 
 Le programme écrit sa définition en JSON sur sa première ligne, puis répond à chaque ligne `{"id", "valeurs", "graine"}` par `{"id", "resultat"}` ; son hasard doit venir de la graine reçue (protocole complet : [ADR 0003](docs/adr/0003-systemes-externes-json-par-ligne.md)). Exemple : [bataille de dés en Python](systemes/des/des.py), jouable aussi en ligne de commande : `pnpm --silent simuler systemes/des/systeme.json -n 500`.
 
+Un programme lent ou qui ne mène qu'une itération à la fois le déclare dans son manifeste : `"delai": 900000` (millisecondes par itération, 10 000 par défaut) et `"simultanees": 1`. Un projet peut garder ses systèmes chez lui : `BATCHTESTER_SYSTEMES=../autreProjet/batchtester pnpm studio` les ajoute à ceux du dépôt (plusieurs dossiers séparés comme dans `PATH`). Voir l'[ADR 0004](docs/adr/0004-systemes-lents-et-hors-du-depot.md).
+
 Chaque système du dépôt, quel que soit son langage, passe automatiquement la suite de contrat (même graine, même résultat ; résultats conformes à la définition).
 
 ## Vérifications
