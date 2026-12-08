@@ -8,7 +8,7 @@ import {
   type Resume,
 } from '@batchtester/core';
 import type { ComparaisonDeCategorie, ConvergenceDeCategorie } from '@batchtester/runner';
-import type { CustomSeriesRenderItemReturn, EChartsOption } from 'echarts';
+import type { BarSeriesOption, CustomSeriesRenderItemReturn, EChartsOption } from 'echarts';
 import { formaterNombre, formaterPourcentage } from './format.ts';
 import { COULEURS_DE_SERIE, type Theme } from './theme.ts';
 
@@ -289,7 +289,9 @@ export function optionDeLHistogramme(
         barMaxWidth: 24,
         itemStyle: { color: elementA(theme.series, 0), borderRadius: [4, 4, 0, 0] },
         data: classes.map((c) => c.effectif),
-      },
+        // Typée barre : dans l'union des séries, itemStyle se lirait comme celui, déprécié, des séries
+        // personnalisées.
+      } satisfies BarSeriesOption,
     ],
   };
 }
