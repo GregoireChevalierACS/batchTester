@@ -1,6 +1,6 @@
 import { elementA, type ValeurDeParametre } from '@batchtester/core';
 import type { AxeDeBalayage, Indicateur, ValeurDIndicateur } from '@batchtester/runner';
-import type { EChartsOption } from 'echarts';
+import type { EChartsOption, HeatmapSeriesOption } from 'echarts';
 import { formaterNombre, formaterPourcentage } from './format.ts';
 import {
   axeDeCategories,
@@ -191,7 +191,9 @@ export function optionDeGrille(
         data: cases,
         // Fin liseré de la couleur de la surface entre les cases (skill dataviz).
         itemStyle: { borderColor: theme.surface, borderWidth: 2 },
-      },
+        // Typée carte de chaleur : dans l'union des séries, itemStyle se lirait comme celui, déprécié,
+        // des séries personnalisées.
+      } satisfies HeatmapSeriesOption,
     ],
   };
 }
